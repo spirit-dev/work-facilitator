@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"spirit-dev/work-facilitator/work-facilitator/ai"
-	"spirit-dev/work-facilitator/work-facilitator/common"
 	"spirit-dev/work-facilitator/work-facilitator/helper"
 
 	log "github.com/sirupsen/logrus"
@@ -81,7 +80,7 @@ func aiCommitCommand(cmd *cobra.Command, args []string) {
 	if !RootRepo.HasCurrentWorkflow {
 		headBranch = helper.RepoHead().Name().Short()
 	}
-	effectiveBranch, effectivePreMessage := resolveEffectiveCommitContext(RootRepo, headBranch)
+	effectiveBranch, effectivePreMessage := helper.ResolveEffectiveCommitContext(RootRepo, headBranch)
 
 	// Stage files if requested
 	if allFilesAICommitArg {
@@ -171,17 +170,6 @@ func aiCommitCommand(cmd *cobra.Command, args []string) {
 
 	// Say GoodBye
 	helper.ByeByeDisplay()
-}
-
-// resolveEffectiveCommitContext returns the branch and workflow pre-message
-// prefix used by ai-commit. Inside a workflow both come from the workflow
-// data; outside, the branch is the current git HEAD branch and there is no
-// prefix.
-func resolveEffectiveCommitContext(repo common.Repo, headBranch string) (branch, preMessage string) {
-	if repo.HasCurrentWorkflow {
-		return repo.CurrentWorkflowData.Branch, repo.CurrentWorkflowData.Commit
-	}
-	return headBranch, ""
 }
 
 // createAIProvider creates the configured AI provider from RootConfig.

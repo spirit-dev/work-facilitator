@@ -4,83 +4,112 @@ Copyright © 2024 Jean Bordat bordat.jean@gmail.com
 package cmd
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
-	"github.com/go-git/go-git/v5"
-	"github.com/spf13/cobra"
+	"spirit-dev/work-facilitator/work-facilitator/common"
 )
 
-func TestCommitCommand_SkipPreCommit(t *testing.T) {
-	// Create a temporary directory for the test repo
-	tempDir, err := os.MkdirTemp("", "commit-test")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
+// saveCommitGlobals / restoreCommitGlobals isolate globals mutated by
+// buildCommitMessage across tests.
+var savedCommitGlobals struct {
+	forceCommitArg      bool
+	commitMessageCommit string
+	activeBranchCommit  string
+	rootConfig          common.Config
+	rootRepo            common.Repo
+}
+
+func saveCommitGlobals() {
+	savedCommitGlobals.forceCommitArg = forceCommitArg
+	savedCommitGlobals.commitMessageCommit = commitMessageCommit
+	savedCommitGlobals.activeBranchCommit = activeBranchCommit
+	savedCommitGlobals.rootConfig = RootConfig
+	savedCommitGlobals.rootRepo = RootRepo
+}
+
+func restoreCommitGlobals() {
+	forceCommitArg = savedCommitGlobals.forceCommitArg
+	commitMessageCommit = savedCommitGlobals.commitMessageCommit
+	activeBranchCommit = savedCommitGlobals.activeBranchCommit
+	RootConfig = savedCommitGlobals.rootConfig
+	RootRepo = savedCommitGlobals.rootRepo
+}
+
+// Forced commit outside a workflow with an enforced standard: the standard
+// check must be skipped (matching ai-commit -f), the message must be used
+// as-is (no workflow prefix) and the branch must be the HEAD branch.
+func TestBuildCommitMessageForcedOutsideWorkflow(t *testing.T) {
+	saveCommitGlobals()
+	defer restoreCommitGlobals()
+
+	RootRepo = common.Repo{HasCurrentWorkflow: false}
+	RootConfig = common.Config{
+		EnforceStandard: true,
+		CommitExpr:      "^feat: ",
+		BranchExpr:      ".*",
 	}
-	defer os.RemoveAll(tempDir)
+	forceCommitArg = true
 
-	// Save current wd and change to temp dir
-	originalWd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get current wd: %v", err)
+	// Message violates CommitExpr and would fail TestStandard if not skipped
+	buildCommitMessage("custom message", "feature-x")
+
+	if commitMessageCommit != "custom message" {
+		t.Errorf("Expected commit message 'custom message' without prefix, got '%s'", commitMessageCommit)
 	}
-	defer os.Chdir(originalWd)
-
-	if err := os.Chdir(tempDir); err != nil {
-		t.Fatalf("Failed to change to temp dir: %v", err)
+	if activeBranchCommit != "feature-x" {
+		t.Errorf("Expected active branch 'feature-x' (HEAD branch), got '%s'", activeBranchCommit)
 	}
+}
 
-	// Initialize a git repo
-	_, err = git.PlainInit(tempDir, false)
-	if err != nil {
-		t.Fatalf("Failed to init git repo: %v", err)
+// Active workflow path unchanged: workflow branch and commit prefix are used
+// regardless of the force flag.
+func TestBuildCommitMessageInsideWorkflow(t *testing.T) {
+	saveCommitGlobals()
+	defer restoreCommitGlobals()
+
+	RootRepo = common.Repo{
+		HasCurrentWorkflow: true,
+		CurrentWorkflowData: common.Workflow{
+			Branch: "wf-branch",
+			Commit: "wf: ",
+		},
 	}
-
-	// Create .git/hooks directory
-	hooksDir := filepath.Join(".git", "hooks")
-	if err := os.MkdirAll(hooksDir, 0755); err != nil {
-		t.Fatalf("Failed to create hooks dir: %v", err)
+	RootConfig = common.Config{
+		EnforceStandard: true,
+		CommitExpr:      "^wf: ",
+		BranchExpr:      ".*",
 	}
+	forceCommitArg = true
 
-	// Create a failing pre-commit hook
-	hookPath := filepath.Join(hooksDir, "pre-commit")
-	failScript := "#!/bin/sh\necho 'Hook should be skipped'\nexit 1"
-	if err := os.WriteFile(hookPath, []byte(failScript), 0755); err != nil {
-		t.Fatalf("Failed to create failing hook: %v", err)
+	buildCommitMessage("add login", "ignored-head")
+
+	if commitMessageCommit != "wf: add login" {
+		t.Errorf("Expected commit message 'wf: add login', got '%s'", commitMessageCommit)
 	}
+	if activeBranchCommit != "wf-branch" {
+		t.Errorf("Expected active branch 'wf-branch', got '%s'", activeBranchCommit)
+	}
+}
 
-	// Test Case: With -s flag, pre-commit hook should be skipped
-	// This test verifies that when skipPreCommitArg is true,
-	// the hook execution is bypassed
-	t.Run("skip pre-commit with -s flag", func(t *testing.T) {
-		// Reset the flag
-		skipPreCommitArg = false
+// Not forced with a compliant message: standard check runs and passes.
+func TestBuildCommitMessageStandardEnforcedCompliant(t *testing.T) {
+	saveCommitGlobals()
+	defer restoreCommitGlobals()
 
-		// Parse flags to set skipPreCommitArg
-		cmd := &cobra.Command{}
-		cmd.Flags().BoolVarP(&skipPreCommitArg, "skip-precommit", "s", false, "Skip pre-commit hooks")
-		cmd.ParseFlags([]string{"-s"})
+	RootRepo = common.Repo{HasCurrentWorkflow: false}
+	RootConfig = common.Config{
+		EnforceStandard: true,
+		CommitExpr:      "^feat: ",
+		BranchExpr:      ".*",
+	}
+	forceCommitArg = false
 
-		// Verify flag was set
-		if !skipPreCommitArg {
-			t.Error("Expected skipPreCommitArg to be true when -s flag is passed")
-		}
-	})
+	buildCommitMessage("feat: add login", "feature-x")
 
-	// Test Case: Without -s flag, pre-commit hook should run
-	t.Run("run pre-commit without -s flag", func(t *testing.T) {
-		// Reset the flag
-		skipPreCommitArg = false
-
-		// Parse flags without -s
-		cmd := &cobra.Command{}
-		cmd.Flags().BoolVarP(&skipPreCommitArg, "skip-precommit", "s", false, "Skip pre-commit hooks")
-		cmd.ParseFlags([]string{})
-
-		// Verify flag was not set
-		if skipPreCommitArg {
-			t.Error("Expected skipPreCommitArg to be false when -s flag is not passed")
-		}
-	})
+	if commitMessageCommit != "feat: add login" {
+		t.Errorf("Expected commit message 'add login', got '%s'", commitMessageCommit)
+	}
+	if activeBranchCommit != "feature-x" {
+		t.Errorf("Expected active branch 'feature-x', got '%s'", activeBranchCommit)
+	}
 }
