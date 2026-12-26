@@ -23,6 +23,7 @@ var (
 
 	// local variables
 	commitMessageCommit string
+	activeBranchCommit  string
 
 	commitArgs = []string{
 		"message\tCommit message",
@@ -38,6 +39,23 @@ var commitCmd = &cobra.Command{
 	ValidArgs: commitArgs,
 	PreRun:    commitPreRunCommand,
 	Run:       commitCommand,
+}
+
+// buildCommitMessage resolves the effective branch context via the shared
+// helper, builds the full commit message and validates it against the
+// standard unless forced (bypassed by -f, matching ai-commit behavior).
+func buildCommitMessage(message, headBranch string) {
+	activeBranch, preMessageCommit := helper.ResolveEffectiveCommitContext(RootRepo, headBranch)
+	activeBranchCommit = activeBranch
+	log.Debugf("preMessageCommit: %v\n", preMessageCommit)
+	log.Debugf("activeBranch: %v\n", activeBranch)
+
+	commitMessageCommit = fmt.Sprintf("%s%s", preMessageCommit, message)
+	if !forceCommitArg && !helper.TestStandard(commitMessageCommit, RootConfig.CommitExpr, activeBranch, RootConfig.BranchExpr, RootConfig.EnforceStandard) {
+		helper.SpinStopDisplay("fail")
+		log.Fatalln("Standard not respected")
+	}
+	log.Debugf("commitMessageCommit: %v\n", commitMessageCommit)
 }
 
 func commitPreRunCommand(cmd *cobra.Command, args []string) {
@@ -59,19 +77,11 @@ func commitPreRunCommand(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
-	// Define pre commit message
-	preMessageCommit := RootRepo.CurrentWorkflowData.Commit
-	log.Debugf("preMessageCommit: %v\n", preMessageCommit)
-	activeBranch := RootRepo.CurrentWorkflowData.Branch
-	log.Debugf("activeBranch: %v\n", activeBranch)
-
-	// Ensure standard is correct (if enforced)
-	commitMessageCommit = fmt.Sprintf("%s%s", preMessageCommit, messageCommitArg)
-	if !helper.TestStandard(commitMessageCommit, RootConfig.CommitExpr, activeBranch, RootConfig.BranchExpr, RootConfig.EnforceStandard) {
-		helper.SpinStopDisplay("fail")
-		log.Fatalln("Standard not respected")
+	headBranch := ""
+	if !RootRepo.HasCurrentWorkflow {
+		headBranch = helper.RepoHead().Name().Short()
 	}
-	log.Debugf("commitMessageCommit: %v\n", commitMessageCommit)
+	buildCommitMessage(messageCommitArg, headBranch)
 
 	helper.SpinUpdateDisplay("Verifications")
 	helper.SpinStopDisplay("success")
@@ -102,7 +112,7 @@ func commitCommand(cmd *cobra.Command, args []string) {
 	// git push
 	if !noPushCommitArg {
 		helper.SpinUpdateDisplay("Git push")
-		helper.RepoPush(RootRepo.PublicAuthKey, RootRepo.CurrentWorkflowData.Branch)
+		helper.RepoPush(RootRepo.PublicAuthKey, activeBranchCommit)
 	}
 
 	helper.SpinUpdateDisplay("Git operations")
@@ -121,7 +131,7 @@ func init() {
 
 	commitCmd.Flags().BoolVarP(&noPushCommitArg, "no-push", "n", false, "Activate option to avoid pushing commits")
 	commitCmd.Flags().BoolVarP(&allFilesCommitArg, "all-files", "a", false, "specify the merge request number")
-	commitCmd.Flags().BoolVarP(&forceCommitArg, "force-commit", "f", false, "force the commit if we are no in a workflow")
+	commitCmd.Flags().BoolVarP(&forceCommitArg, "force-commit", "f", false, "Force the commit if we are not in a workflow")
 	commitCmd.Flags().BoolVarP(&skipPreCommitArg, "skip-precommit", "s", false, "Skip pre-commit hooks")
 
 	commitCmd.Flags().SortFlags = false

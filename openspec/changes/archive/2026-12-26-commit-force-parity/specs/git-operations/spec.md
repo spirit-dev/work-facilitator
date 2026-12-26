@@ -1,32 +1,3 @@
-# Spec Delta
-
-<!--TOC-->
-
-______________________________________________________________________
-
-**Table of Contents**
-
-- [ADDED Requirements](#added-requirements)
-  - [Requirement: Forced Plain Commit Outside a Workflow](#requirement-forced-plain-commit-outside-a-workflow)
-    - [Acceptance Criteria](#acceptance-criteria)
-    - [Scenario: Forced Plain Commit on a Plain Branch](#scenario-forced-plain-commit-on-a-plain-branch)
-    - [Scenario: Forced Plain Commit Without Push](#scenario-forced-plain-commit-without-push)
-    - [Scenario: Forced Plain Commit With Enforced Standard](#scenario-forced-plain-commit-with-enforced-standard)
-    - [Scenario: Forced Plain Commit Without Resolvable HEAD](#scenario-forced-plain-commit-without-resolvable-head)
-    - [Scenario: Active Workflow Takes Precedence](#scenario-active-workflow-takes-precedence)
-- [MODIFIED Requirements](#modified-requirements)
-  - [Requirement: Forced AI-Assisted Commit Outside a Workflow](#requirement-forced-ai-assisted-commit-outside-a-workflow)
-    - [Acceptance Criteria](#acceptance-criteria-1)
-    - [Scenario: Forced Commit on a Plain Branch](#scenario-forced-commit-on-a-plain-branch)
-    - [Scenario: Forced Commit Without Push](#scenario-forced-commit-without-push)
-    - [Scenario: Forced Commit With Enforced Standard](#scenario-forced-commit-with-enforced-standard)
-    - [Scenario: Forced Commit Without Resolvable HEAD](#scenario-forced-commit-without-resolvable-head)
-    - [Scenario: Active Workflow Takes Precedence](#scenario-active-workflow-takes-precedence-1)
-
-______________________________________________________________________
-
-<!--TOC-->
-
 ## ADDED Requirements
 
 ### Requirement: Forced Plain Commit Outside a Workflow

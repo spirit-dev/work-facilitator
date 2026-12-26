@@ -28,13 +28,6 @@ ______________________________________________________________________
     - [Privacy & Security](#privacy--security)
     - [Flags](#flags)
   - [end](#end)
-  - [list](#list)
-  - [open](#open)
-  - [pause](#pause)
-  - [status](#status)
-  - [use](#use)
-  - [initLazy](#initlazy)
-  - [completion](#completion)
 
 ______________________________________________________________________
 
@@ -66,6 +59,13 @@ Commit current changes properly prefixed
 
 **Pre-commit Hooks**: The `commit` command automatically executes git pre-commit hooks (if configured).
 It supports both standard git hooks (`.git/hooks/pre-commit`) and the `pre-commit` framework (via `git hook run`). If hooks fail, the commit is aborted. Use `-s` or `--skip-precommit` to bypass these checks.
+
+**Forced Commit Outside a Workflow**: When no workflow is active, `-f` (`--force-commit`) lets you commit a hand-written message without starting a workflow: the message is used as-is (no workflow prefix), the standard check is skipped, and the current git branch is pushed — exactly like `ai-commit -f`.
+
+```bash
+# Commit and push outside any workflow, on the current branch
+work-facilitator commit -f "feat: add login"
+```
 
 ### ai-commit
 
@@ -249,6 +249,11 @@ global:
 
 ```bash
 work-facilitator end -f
+work-facilitator end --force -w my-branch
+```
+
+**Note**: Files matching `.gitignore` patterns are automatically excluded from dete
+facilitator end -f
 work-facilitator end --force -w my-branch
 ```
 
