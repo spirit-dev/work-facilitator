@@ -383,6 +383,11 @@ func RepoHead() *plumbing.Reference {
 	return h
 }
 
+// RepoBranchExists reports whether a branch exists locally in the repository.
+func RepoBranchExists(branch string) bool {
+	return branchExists(branch)
+}
+
 func RepoGetBranchRef(branch string) plumbing.ReferenceName {
 	ref := plumbing.NewBranchReferenceName(branch)
 	log.Debugf("ref: %v\n", ref)

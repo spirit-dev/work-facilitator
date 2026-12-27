@@ -240,7 +240,7 @@ When the user requests a durable behavior change, record it here or in the relev
 
 ### Child DOX Index
 
-- `src/work-facilitator/cmd/AGENTS.md` — Cobra CLI commands (aiCommit, commit, init, list, open, pause, status, use, completion, end, version)
+- `src/work-facilitator/cmd/AGENTS.md` — Cobra CLI commands (aiCommit, commit, init, list, open, pause, recover, status, use, completion, end, version)
 - `src/work-facilitator/ai/AGENTS.md` — AI provider implementations (OpenAI, Claude, Vertex AI, LlamaCPP) behind the `ai.Provider` interface
 - `src/work-facilitator/helper/AGENTS.md` — Shared helpers: Viper config, display, git hooks, repo/ignore handling
 - `src/work-facilitator/ticketing/AGENTS.md` — Ticketing integrations (GitLab, Jira)
