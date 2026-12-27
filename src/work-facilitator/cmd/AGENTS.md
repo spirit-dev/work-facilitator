@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Cobra CLI commands for work-facilitator: aiCommit, commit, init, list, open, pause, status, use, completion, end, version.
+Cobra CLI commands for work-facilitator: aiCommit, commit, init, list, open, pause, recover, status, use, completion, end, version.
 
 ## Ownership
 
@@ -24,7 +24,7 @@ Cobra CLI commands for work-facilitator: aiCommit, commit, init, list, open, pau
 
 ## Verification
 
-- `cd src/work-facilitator && go test -v -run TestName ./work-facilitator/cmd` (existing tests: aiCommit, commit)
+- `cd src/work-facilitator && go test -v -run TestName ./cmd` (existing tests: aiCommit, commit, recover)
 
 ## Child DOX Index
 
