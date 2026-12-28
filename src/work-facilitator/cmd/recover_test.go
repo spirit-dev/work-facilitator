@@ -103,6 +103,82 @@ func setupRecoverTestRepo(t *testing.T, wfName string, createBranch bool, checko
 	return dir
 }
 
+// setupRebuildTestRepo builds a throwaway git repository with a workflow
+// branch but NO workflow configuration subsection in .git/config, as after a
+// premature exit of init/initLazy. Mirrors setupRecoverTestRepo minus the
+// RepoConfigDefineWorkflow call.
+func setupRebuildTestRepo(t *testing.T, wfName string, createBranch bool, checkoutBranch bool) string {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+
+	dir := t.TempDir()
+	r, err := git.PlainInit(dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := r.Config()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Remotes["origin"] = &config.RemoteConfig{
+		Name: "origin",
+		URLs: []string{"https://git.example.com/group/repo.git"},
+	}
+	if err := r.SetConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	w, err := r.Worktree()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("init\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Add("README.md"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Commit("init", &git.CommitOptions{
+		Author: &object.Signature{Name: "test", Email: "test@example.com", When: time.Now()},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if createBranch {
+		if err := w.Checkout(&git.CheckoutOptions{Branch: plumbing.NewBranchReferenceName(wfName), Create: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !checkoutBranch {
+		if err := w.Checkout(&git.CheckoutOptions{Branch: plumbing.NewBranchReferenceName("master")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if checkoutBranch {
+		if err := w.Checkout(&git.CheckoutOptions{Branch: plumbing.NewBranchReferenceName(wfName)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Chdir(dir)
+
+	helper.Quiet = true
+	RootConfig = helper.NewConfig()
+	RootRepo = helper.NewRepo(RootConfig)
+	helper.Quiet = false
+
+	// Pin the branch template configuration for deterministic rebuild parsing
+	RootConfig.BranchTemplate = "{{type}}/{{issue}}-{{summary}}"
+	RootConfig.BranchContent = []string{"fix", "feat"}
+	RootConfig.BranchContentStr = "[fix,feat]"
+	RootConfig.TypeMapping = `{"fix": "fix", "feat": "feat"}`
+	RootConfig.CommitTemplate = "{{type}}({{issue}}): "
+	RootConfig.Ticketing = common.GITLAB
+
+	return dir
+}
+
 // persistedCurrentWorkflow reads the current workflow pointer from the
 // .git/config file on disk, bypassing the helper in-memory state.
 func persistedCurrentWorkflow(t *testing.T, dir string) string {
@@ -162,6 +238,98 @@ func TestRecoverFailsOnOtherBranch(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "wf-1") || !strings.Contains(err.Error(), "checkout") {
 		t.Errorf("Expected error naming the branch to checkout, got: %v", err)
+	}
+	if got := persistedCurrentWorkflow(t, dir); got != "" {
+		t.Errorf("Expected current workflow left unchanged, got '%s'", got)
+	}
+}
+
+// Success when standing on the workflow branch without config entry: the
+// workflow is rebuilt from the branch name, current pointer is set and
+// persisted, git state (HEAD commit and branch) is untouched.
+func TestRebuildSuccessOnBranch(t *testing.T) {
+	branch := "fix/PLT-0-test"
+	dir := setupRebuildTestRepo(t, branch, true, true)
+
+	if err := verifyRecover(branch); err != nil {
+		t.Fatalf("Expected rebuild verification to pass on the branch, got: %v", err)
+	}
+
+	applyRecover(branch)
+
+	if got := persistedCurrentWorkflow(t, dir); got != branch {
+		t.Errorf("Expected persisted current workflow '%s', got '%s'", branch, got)
+	}
+	if got := headBranch(t, dir); got != branch {
+		t.Errorf("Expected HEAD still on branch '%s', got '%s'", branch, got)
+	}
+
+	wf := helper.RepoConfigGetCurrentWorkflow(branch)
+	if wf.BranchType != "fix" || wf.CommitType != "fix" || wf.Issue != 0 || wf.Title != "test" || wf.RefBranch != RootRepo.DefaultBranch {
+		t.Errorf("Unexpected rebuilt workflow: %+v", wf)
+	}
+}
+
+// Failure when checked out on another branch while rebuilding: error names
+// the branch to checkout and no workflow configuration is created.
+func TestRebuildFailsOnOtherBranch(t *testing.T) {
+	setupRebuildTestRepo(t, "fix/PLT-0-test", true, false)
+
+	err := verifyRecover("fix/PLT-0-test")
+	if err == nil {
+		t.Fatal("Expected rebuild verification to fail on another branch")
+	}
+	if !strings.Contains(err.Error(), "fix/PLT-0-test") || !strings.Contains(err.Error(), "checkout") {
+		t.Errorf("Expected error naming the branch to checkout, got: %v", err)
+	}
+	if helper.WorkflowExisting("fix/PLT-0-test") {
+		t.Error("Expected no workflow configuration to be created")
+	}
+}
+
+// Failure when the branch is missing locally during rebuild: no workflow
+// configuration is created.
+func TestRebuildFailsOnMissingLocalBranch(t *testing.T) {
+	setupRebuildTestRepo(t, "fix/PLT-0-test", false, false)
+
+	err := verifyRecover("fix/PLT-0-test")
+	if err == nil {
+		t.Fatal("Expected rebuild verification to fail when branch is missing locally")
+	}
+	if !strings.Contains(err.Error(), "does not exist locally") {
+		t.Errorf("Expected 'does not exist locally' error, got: %v", err)
+	}
+	if helper.WorkflowExisting("fix/PLT-0-test") {
+		t.Error("Expected no workflow configuration to be created")
+	}
+}
+
+// Failure when the branch name does not match the configured branch template.
+func TestRebuildFailsOnUnparseableBranchName(t *testing.T) {
+	dir := setupRebuildTestRepo(t, "not-a-workflow-branch", true, true)
+
+	err := verifyRecover("not-a-workflow-branch")
+	if err == nil {
+		t.Fatal("Expected rebuild verification to fail on unparseable branch name")
+	}
+	if !strings.Contains(err.Error(), "branch template") {
+		t.Errorf("Expected error naming the branch template, got: %v", err)
+	}
+	if got := persistedCurrentWorkflow(t, dir); got != "" {
+		t.Errorf("Expected current workflow left unchanged, got '%s'", got)
+	}
+}
+
+// Failure when the branch type is not part of the configured branch content.
+func TestRebuildFailsOnUnknownBranchType(t *testing.T) {
+	dir := setupRebuildTestRepo(t, "bogus/PLT-1-test", true, true)
+
+	err := verifyRecover("bogus/PLT-1-test")
+	if err == nil {
+		t.Fatal("Expected rebuild verification to fail on unknown branch type")
+	}
+	if !strings.Contains(err.Error(), "bogus") {
+		t.Errorf("Expected error naming the invalid branch type, got: %v", err)
 	}
 	if got := persistedCurrentWorkflow(t, dir); got != "" {
 		t.Errorf("Expected current workflow left unchanged, got '%s'", got)

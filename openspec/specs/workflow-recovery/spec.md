@@ -1,54 +1,41 @@
-# Workflow-Recovery Specification
+# Workflow-Rebuild Specification
 
 ## Purpose
 
-Enables recovery of a prematurely exited workflow: a user who has manually checked out a workflow branch can re-attach the stored workflow configuration (the `current` pointer) to that branch so that `commit` and `end` work again, without any git state modification.
+Enables rebuilding a missing workflow configuration from the branch name when the user stands on that branch, so that a prematurely exited workflow becomes usable again without recreating it by hand.
 
 ## Requirements
 
-### Requirement: Recover command sets current workflow
+### Requirement: Recover rebuilds unknown workflow from branch name
 
-The system SHALL provide a `recover` command that, given a workflow name, sets that workflow as the current workflow in the repository configuration and persists the configuration, provided all verification requirements pass.
+The system SHALL, when `recover` is invoked with a workflow name that does not exist in the repository configuration, rebuild the workflow configuration by parsing the branch name according to the configured branch template, deriving the commit type from the configured type mapping, and setting the merge-base branch to the repository default branch; the rebuilt configuration SHALL be persisted and set as the current workflow, provided the user is checked out on that branch.
 
-#### Scenario: Successful recovery while on the workflow branch
+#### Scenario: Successful rebuild while on the workflow branch
 
-- **WHEN** the user runs `recover` with a workflow name that exists in the repository configuration, whose branch exists locally, and the user is checked out on that branch
-- **THEN** the workflow becomes the current workflow in the persisted repository configuration
+- **WHEN** the user runs `recover` with a workflow name that does not exist in the repository configuration, the branch exists locally, and the user is checked out on that branch
+- **THEN** a workflow configuration subsection is created from the branch name: branch type and ticket identifier parsed according to the configured branch template, commit type derived from the configured type mapping, merge-base branch set to the repository default branch
+- **AND** the workflow becomes the current workflow in the persisted repository configuration
 - **AND** the workflow summary is displayed
 - **AND** no checkout, pull, or remote interaction is performed
 
-#### Scenario: Recovery without branch switch
+#### Scenario: Unparseable branch name
 
-- **WHEN** the user runs `recover` for a valid workflow while checked out on a different branch
+- **WHEN** the branch name does not match the configured branch template
+- **THEN** the command fails with a message explaining the expected branch format
+- **AND** no workflow configuration is created
+
+#### Scenario: Rebuild rejected when not on the branch
+
+- **WHEN** the user runs `recover` with an unknown workflow while checked out on a different branch
 - **THEN** the command fails with a message naming the branch to check out
-- **AND** the current workflow configuration is left unchanged
+- **AND** no workflow configuration is created and the current workflow is left unchanged
 
-### Requirement: Recover requires existing workflow
+### Requirement: Rebuild requires local branch
 
-The `recover` command SHALL verify the named workflow exists in the repository configuration before making any change.
+The rebuild flow SHALL verify the workflow branch exists locally before writing any configuration.
 
-#### Scenario: Unknown workflow name
+#### Scenario: Unknown workflow and branch missing locally
 
-- **WHEN** the user runs `recover` with a workflow name that does not exist in the repository configuration
-- **THEN** the command fails and lists the existing workflows via the `list` command hint
-- **AND** the current workflow configuration is left unchanged
-
-### Requirement: Recover requires local branch
-
-The `recover` command SHALL verify the workflow branch exists locally before making any change.
-
-#### Scenario: Workflow branch missing locally
-
-- **WHEN** the user runs `recover` for a workflow whose branch does not exist locally
+- **WHEN** the user runs `recover` with a workflow name that does not exist in the repository configuration and whose branch does not exist locally
 - **THEN** the command fails
-- **AND** the current workflow configuration is left unchanged
-
-### Requirement: Recover makes no git state changes
-
-The `recover` command SHALL NOT perform checkout, pull, branch creation, or any remote interaction.
-
-#### Scenario: Config-only recovery
-
-- **WHEN** `recover` completes successfully
-- **THEN** only the repository configuration file has been modified
-- **AND** the working tree is on the same commit and branch as before the command
+- **AND** no workflow configuration is created and the current workflow is left unchanged
