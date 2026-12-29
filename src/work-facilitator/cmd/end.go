@@ -191,5 +191,6 @@ func init() {
 	}
 
 	endCmd.Flags().StringVarP(&workEndArg, "work", "w", c.NOTGIVEN, "Work to end \n"+worklistStr)
+	endCmd.RegisterFlagCompletionFunc("work", helper.CompleteWorkflowNames(RootRepo.Worklist))
 	endCmd.Flags().BoolVarP(&forceEnd, "force", "f", false, "Force end workflow, skip uncommitted files check")
 }

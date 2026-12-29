@@ -96,4 +96,5 @@ func init() {
 	}
 
 	useCmd.Flags().StringVarP(&workUseArg, "work", "w", c.NOTGIVEN, "Work to use \n"+worklistStr)
+	useCmd.RegisterFlagCompletionFunc("work", helper.CompleteWorkflowNames(RootRepo.Worklist))
 }

@@ -39,6 +39,14 @@ func recoverPreRunCommand(cmd *cobra.Command, args []string) {
 	log.Debug("pre run recover")
 	helper.SpinStartDisplay("Verifications - recover...")
 
+	work, err := resolveRecoverWork()
+	if err != nil {
+		helper.SpinStopDisplay("warning")
+		log.Warningln(err.Error())
+		log.Fatalln("Recovery aborted. No change has been made.")
+	}
+	workRecoverArg = work
+
 	if err := verifyRecover(workRecoverArg); err != nil {
 		helper.SpinStopDisplay("warning")
 		log.Warningln(err.Error())
@@ -47,6 +55,21 @@ func recoverPreRunCommand(cmd *cobra.Command, args []string) {
 
 	helper.SpinUpdateDisplay("Verifications")
 	helper.SpinStopDisplay("success")
+}
+
+// resolveRecoverWork returns the workflow to recover: the -w flag when given,
+// otherwise the current branch. The implicit current-branch form is rejected
+// on the default branch, where no workflow can stand.
+func resolveRecoverWork() (string, error) {
+	if workRecoverArg != c.NOTGIVEN {
+		return workRecoverArg, nil
+	}
+	branch := helper.RepoHead().Name().Short()
+	if branch == RootRepo.DefaultBranch {
+		return "", fmt.Errorf("You are on the default branch '%s': no workflow to recover.\nCheckout a workflow branch first, or pass one explicitly:\n#> %s recover -w <workflow>", branch, RootConfig.ScriptName)
+	}
+	log.Debugf("recover: no -w given, using current branch '%s'", branch)
+	return branch, nil
 }
 
 // verifyRecover checks that the workflow can be recovered. A known workflow
@@ -233,5 +256,6 @@ func init() {
 		worklistStr += "\t - " + w + "\n"
 	}
 
-	recoverCmd.Flags().StringVarP(&workRecoverArg, "work", "w", c.NOTGIVEN, "Work to recover \n"+worklistStr)
+	recoverCmd.Flags().StringVarP(&workRecoverArg, "work", "w", c.NOTGIVEN, "Work to recover (default: current branch when not on the default branch)\n"+worklistStr)
+	recoverCmd.RegisterFlagCompletionFunc("work", helper.CompleteWorkflowNames(RootRepo.Worklist))
 }

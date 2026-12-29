@@ -176,7 +176,67 @@ func setupRebuildTestRepo(t *testing.T, wfName string, createBranch bool, checko
 	RootConfig.CommitTemplate = "{{type}}({{issue}}): "
 	RootConfig.Ticketing = common.GITLAB
 
+	// Pin the default branch to match the git init default used above
+	RootRepo.DefaultBranch = "master"
+
 	return dir
+}
+
+// Without -w, recover resolves the workflow from the current branch and
+// rebuilds it when missing from the configuration.
+func TestRecoverDefaultsToCurrentBranchRebuild(t *testing.T) {
+	branch := "fix/PLT-0-test"
+	dir := setupRebuildTestRepo(t, branch, true, true)
+
+	workRecoverArg = common.NOTGIVEN
+	work, err := resolveRecoverWork()
+	if err != nil {
+		t.Fatalf("Expected resolveRecoverWork to use the current branch, got: %v", err)
+	}
+	if work != branch {
+		t.Errorf("Expected resolved workflow '%s', got '%s'", branch, work)
+	}
+	workRecoverArg = work
+
+	if err := verifyRecover(work); err != nil {
+		t.Fatalf("Expected rebuild verification to pass, got: %v", err)
+	}
+	applyRecover(work)
+
+	if got := persistedCurrentWorkflow(t, dir); got != branch {
+		t.Errorf("Expected persisted current workflow '%s', got '%s'", branch, got)
+	}
+}
+
+// Without -w on the default branch: no workflow to recover, explicit error.
+func TestRecoverFailsOnDefaultBranchWithoutFlag(t *testing.T) {
+	setupRebuildTestRepo(t, "fix/PLT-0-test", false, false)
+
+	workRecoverArg = common.NOTGIVEN
+	_, err := resolveRecoverWork()
+	if err == nil {
+		t.Fatal("Expected resolveRecoverWork to fail on the default branch")
+	}
+	if !strings.Contains(err.Error(), "default branch") {
+		t.Errorf("Expected error naming the default branch, got: %v", err)
+	}
+}
+
+// With -w given, the flag wins even on the default branch.
+func TestRecoverFlagWinsOverCurrentBranch(t *testing.T) {
+	dir := setupRecoverTestRepo(t, "wf-1", true, false)
+
+	workRecoverArg = "wf-1"
+	work, err := resolveRecoverWork()
+	if err != nil {
+		t.Fatalf("Expected resolveRecoverWork to return the flag value, got: %v", err)
+	}
+	if work != "wf-1" {
+		t.Errorf("Expected resolved workflow 'wf-1', got '%s'", work)
+	}
+	if got := persistedCurrentWorkflow(t, dir); got != "" {
+		t.Errorf("Expected current workflow left unchanged, got '%s'", got)
+	}
 }
 
 // persistedCurrentWorkflow reads the current workflow pointer from the

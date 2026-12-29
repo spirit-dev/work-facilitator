@@ -306,4 +306,20 @@ Create work based on JIRA or Gitlab informations
 
 ### completion
 
-Generate completion for Linux / Mac systems
+Generate completion for Linux / Mac systems:
+
+```bash
+bash:       work-facilitator completion bash > ~/.work-facilitator-completion.bash && echo 'source ~/.work-facilitator-completion.bash' >> ~/.bashrc
+zsh:        work-facilitator completion zsh > "${fpath[1]}/_work-facilitator"
+fish:       work-facilitator completion fish > ~/.config/fish/completions/work-facilitator.fish
+powershell: work-facilitator completion powershell >> $PROFILE
+```
+
+Regenerate after upgrading work-facilitator to pick up the latest command set.
+
+Completions are dynamic for:
+
+- `use`, `end`, `recover`: `-w/--work` proposes the workflow names listed in the repo worklist
+- `init`, `initLazy`: `branch_type` argument and `-c/--commit-type` flag propose the values configured in `~/.workflow.yaml`
+
+No dynamic proposals are shown when the repo has no workflows or the config lists no types.
