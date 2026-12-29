@@ -4,14 +4,9 @@
 >
 > I love this tool, yeah
 
-[![GitLab Sync](https://img.shields.io/badge/gitlab_sync-work_facilitator-blue?style=for-the-badge&logo=gitlab)](https://gitlab-internal.spirit-dev.net/github-mirror/scripts-work-facilitator) <!-- markdownlint-disable MD041 -->
-[![GitHub Mirror](https://img.shields.io/badge/github_mirror-work_facilitator-blue?style=for-the-badge&logo=github)](https://github.com/spirit-dev/work-facilitator)
+
 
 <!--TOC-->
-
-______________________________________________________________________
-
-**Table of Contents**
 
 - [Presentation](#presentation)
 - [Features](#features)
@@ -27,8 +22,6 @@ ______________________________________________________________________
     - [Privacy & Security](#privacy--security)
     - [Flags](#flags)
   - [end](#end)
-
-______________________________________________________________________
 
 <!--TOC-->
 
@@ -321,4 +314,4 @@ Completions are dynamic for:
 - `use`, `end`, `recover`: `-w/--work` proposes the workflow names listed in the repo worklist
 - `init`, `initLazy`: `branch_type` argument and `-c/--commit-type` flag propose the values configured in `~/.workflow.yaml`
 
-No dynamic proposals are shown when the repo has no workflows or the config lists no types.
+No dynamic proposals are shown when the repo has no workflows or the config lists no types
