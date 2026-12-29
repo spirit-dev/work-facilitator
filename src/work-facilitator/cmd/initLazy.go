@@ -28,11 +28,6 @@ var (
 	currentWorkInitL string
 	commitInitL      string
 	summaryInitL     string
-
-	initLazyArgs = []string{
-		"issue\tIssue from GitLab or Jira",
-		"branch_type\tBranch type ",
-	}
 )
 
 // initLazyCmd represents the initLazy command
@@ -40,9 +35,8 @@ var initLazyCmd = &cobra.Command{
 	Use:       "initLazy issue branch_type" + RootConfig.BranchContentStr + " [flags]",
 	Short:     "initialize workflow lazy style",
 	Long:      "Start a new workflow lazy style",
-	Args:      cobra.ExactArgs(2),
-	ValidArgs: initLazyArgs,
-	PreRun:    initLazyPreRunCommand,
+	Args:   cobra.ExactArgs(2),
+	PreRun: initLazyPreRunCommand,
 	Run:       initLazyCommand,
 }
 
@@ -202,6 +196,9 @@ func init() {
 	initLazyCmd.Flags().StringVarP(&commitTypeInitLArg, "commit-type", "c", c.NOTGIVEN, "Specify the commit type to be treated "+RootConfig.CommitTypeStr)
 	initLazyCmd.Flags().StringVarP(&refBranchInitLArg, "ref-branch", "r", c.NOTGIVENBRANCH, "Specify the source branch")
 	initLazyCmd.Flags().StringVarP(&titleSeparatorInitLArg, "separator", "s", c.NOTGIVEN, "Specify the separator in the branch title")
+
+	initLazyCmd.ValidArgsFunction = helper.AtPosition(1, helper.CompleteBranchTypes(RootConfig.BranchContent))
+	initLazyCmd.RegisterFlagCompletionFunc("commit-type", helper.CompleteCommitTypes(RootConfig.CommitType))
 
 	initLazyCmd.MarkFlagRequired("branch-type")
 

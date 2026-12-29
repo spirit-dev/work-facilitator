@@ -28,10 +28,6 @@ var (
 	// local variables
 	currentWorkInit string
 	commitInit      string
-
-	initArgs = []string{
-		"message\tCommit message",
-	}
 )
 
 // initCmd represents the init command
@@ -39,9 +35,8 @@ var initCmd = &cobra.Command{
 	Use:       "init issue title branch_type" + RootConfig.BranchContentStr + " [flags]",
 	Short:     "initialize workflow",
 	Long:      `Start a new workflow`,
-	Args:      cobra.ExactArgs(3),
-	ValidArgs: initArgs,
-	PreRun:    initPreRunCommand,
+	Args:   cobra.ExactArgs(3),
+	PreRun: initPreRunCommand,
 	Run:       initCommand,
 }
 
@@ -174,6 +169,9 @@ func init() {
 	initCmd.Flags().StringVarP(&commitTypeInitArg, "commit-type", "c", c.NOTGIVEN, "Specify the commit type to be treated "+RootConfig.CommitTypeStr)
 	initCmd.Flags().StringVarP(&refBranchInitArg, "ref-branch", "r", c.NOTGIVENBRANCH, "Specify the source branch")
 	initCmd.Flags().StringVarP(&titleSeparatorInitArg, "separator", "s", c.NOTGIVEN, "Specify the separator in the branch title")
+
+	initCmd.ValidArgsFunction = helper.AtPosition(2, helper.CompleteBranchTypes(RootConfig.BranchContent))
+	initCmd.RegisterFlagCompletionFunc("commit-type", helper.CompleteCommitTypes(RootConfig.CommitType))
 
 	initCmd.MarkFlagRequired("title")
 	initCmd.MarkFlagRequired("branch-type")
